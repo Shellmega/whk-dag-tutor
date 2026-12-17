@@ -1,0 +1,57 @@
+{
+  "name": "dsh-plugin-whk-dag",
+  "version": "1.0.0",
+  "description": "DeepSeek Harness (Cordis) plugin for WHK knowledge/method DAG diagnosis and closed-loop tutoring with a dedicated UI entry.",
+  "license": "MIT",
+  "author": "Shellmega",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Shellmega/whk-dag-tutor.git"
+  },
+  "homepage": "https://github.com/Shellmega/whk-dag-tutor#readme",
+  "bugs": {
+    "url": "https://github.com/Shellmega/whk-dag-tutor/issues"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "cordis",
+    "whk",
+    "dag",
+    "tutor",
+    "education",
+    "plugin"
+  ],
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./store": "./src/store.ts",
+    "./tools": "./src/tools.ts",
+    "./server": "./src/server.ts",
+    "./skill-provider": "./src/skill-provider.ts"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-modules",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-api-session-controller"
+      ],
+      "immediately": false
+    }
+  },
+  "scripts": {
+    "test": "node --test test/plugin.test.mjs"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

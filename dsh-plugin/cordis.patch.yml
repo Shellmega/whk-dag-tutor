@@ -1,0 +1,9 @@
+- insert:
+    - id: whk-dag
+      name: dsh-plugin-whk-dag
+      config:
+        mountPrefix: /whk-dag
+        dataDir: ~/.whk-dag-data
+        defaultMaxNodes: 4
+        pythonBin: python
+        enableClientEntry: false

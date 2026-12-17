@@ -1,0 +1,38 @@
+{
+  "name": "@whk-dag/core",
+  "version": "1.0.0",
+  "description": "Shared DAG validation, topological scheduling, mastery fitting, and HTML visualization engine for WHK-DAG",
+  "license": "MIT",
+  "author": "Shellmega",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Shellmega/whk-dag-tutor.git"
+  },
+  "homepage": "https://github.com/Shellmega/whk-dag-tutor#readme",
+  "bugs": {
+    "url": "https://github.com/Shellmega/whk-dag-tutor/issues"
+  },
+  "keywords": [
+    "whk",
+    "dag",
+    "tutor",
+    "education",
+    "knowledge-graph",
+    "mastery",
+    "topological-sort"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./cli": "./src/cli.ts"
+  },
+  "bin": {
+    "whk-dag": "./src/cli.ts"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/core.test.mjs"
+  }
+}

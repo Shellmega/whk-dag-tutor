@@ -1,0 +1,7 @@
+node_modules/
+__pycache__/
+*.pyc
+.whk-dag-data/
+whk-workspace/
+dist/
+.DS_Store
