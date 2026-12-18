@@ -1627,13 +1627,16 @@ test('多任务并行管理：新建任务 -> 并行列出 initializing 与 in_p
 
 function findLocalChromiumBinary() {
   const candidates = [
+    ...(process.env.CHROME_BIN ? [process.env.CHROME_BIN] : []),
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
     '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/microsoft-edge',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/chromium',
   ];
   for (const bin of candidates) {
     if (existsSync(bin)) return bin;
@@ -1779,39 +1782,73 @@ test('前端真实浏览器交互验证（Headless Edge/Chrome CDP）：点选�
   const userDataDir = await mkdtemp(path.join(os.tmpdir(), 'whk-edge-e2e-'));
   const debugPort = 20000 + Math.floor(Math.random() * 15000);
 
+  const targetUrl = `http://127.0.0.1:${port}/#practice`;
   const browserArgs = [
     '--headless=new',
     '--disable-gpu',
     '--no-first-run',
     '--no-default-browser-check',
+    '--remote-debugging-address=127.0.0.1',
+    '--remote-allow-origins=*',
     ...(process.platform === 'linux'
-      ? ['--no-sandbox', '--disable-dev-shm-usage']
+      ? [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--disable-software-rasterizer',
+        ]
       : []),
     `--remote-debugging-port=${debugPort}`,
     `--user-data-dir=${userDataDir}`,
-    `http://127.0.0.1:${port}/#practice`,
+    targetUrl,
   ];
-  const browser = spawn(browserBin, browserArgs, { stdio: 'ignore' });
+  const browser = spawn(browserBin, browserArgs, { stdio: ['ignore', 'ignore', 'pipe'] });
+  let stderrBuf = '';
+  let spawnError = null;
+  browser.on('error', (err) => {
+    spawnError = err;
+  });
+  browser.stderr?.on('data', (chunk) => {
+    if (stderrBuf.length >= 2048) return;
+    stderrBuf += chunk.toString('utf8').slice(0, 2048 - stderrBuf.length);
+  });
 
   let ws = null;
   try {
     let wsUrl = null;
-    for (let i = 0; i < 60; i += 1) {
+    let needsNavigate = false;
+    for (let i = 0; i < 120; i += 1) {
+      if (browser.exitCode !== null || browser.signalCode !== null || spawnError) break;
       await new Promise((r) => setTimeout(r, 150));
+      if (browser.exitCode !== null || browser.signalCode !== null || spawnError) break;
       try {
         const resp = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
         if (!resp.ok) continue;
         const targets = await resp.json();
-        const page = targets.find((item) => item.type === 'page' && String(item.url || '').includes(`127.0.0.1:${port}`));
-        if (page && page.webSocketDebuggerUrl) {
-          wsUrl = page.webSocketDebuggerUrl;
+        const exactPage = targets.find(
+          (item) => item.type === 'page' && String(item.url || '').includes(`127.0.0.1:${port}`),
+        );
+        if (exactPage && exactPage.webSocketDebuggerUrl) {
+          wsUrl = exactPage.webSocketDebuggerUrl;
+          needsNavigate = false;
+          break;
+        }
+        const fallbackPage = targets.find((item) => item.type === 'page' && item.webSocketDebuggerUrl);
+        if (fallbackPage && i >= 5) {
+          wsUrl = fallbackPage.webSocketDebuggerUrl;
+          needsNavigate = true;
           break;
         }
       } catch {
         // retry until CDP is ready
       }
     }
-    assert.ok(wsUrl, 'Headless Edge/Chrome CDP 未能就绪');
+    assert.ok(
+      wsUrl,
+      `Headless Edge/Chrome CDP 未能就绪 (bin=${browserBin}, exitCode=${browser.exitCode}, signal=${browser.signalCode}${
+        spawnError ? `, spawnError=${spawnError.message}` : ''
+      }${stderrBuf.trim() ? `, stderr=${stderrBuf.trim()}` : ''})`,
+    );
 
     ws = new WebSocket(wsUrl);
     await new Promise((resolve, reject) => {
@@ -1856,10 +1893,14 @@ test('前端真实浏览器交互验证（Headless Edge/Chrome CDP）：点选�
     };
 
     await cdp('Runtime.enable');
+    if (needsNavigate) {
+      await cdp('Page.enable');
+      await cdp('Page.navigate', { url: targetUrl });
+    }
 
     // 等待练习列表渲染完成
     let ready = false;
-    for (let i = 0; i < 40; i += 1) {
+    for (let i = 0; i < 60; i += 1) {
       ready = await evalJs(`Boolean(document.querySelector('[data-action="outcome"][data-ex="ex-e2e-1"]'))`);
       if (ready) break;
       await new Promise((r) => setTimeout(r, 100));
